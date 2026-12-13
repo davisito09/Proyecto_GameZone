@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GameZone | Juegos online</title>
+<style>
+:root{--bg:#101426;--panel:#1b2340;--text:#f5f7ff;--muted:#aab4d0;--accent:#7c5cff;--cyan:#36d6cf}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#101426,#171d36);color:var(--text);min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 6%;border-bottom:1px solid #ffffff18;background:#101426;position:sticky;top:0}
+.logo{font-size:25px;font-weight:800}.logo span{color:var(--cyan)}nav{display:flex;gap:9px;flex-wrap:wrap}
+button{font:inherit;border:0;border-radius:9px;padding:10px 14px;background:var(--accent);color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#303b61}button:disabled{opacity:.5;cursor:not-allowed}
+main{max-width:1050px;margin:auto;padding:30px 20px}.hidden{display:none!important}
+p{color:var(--muted);line-height:1.5}.hero{padding:20px 0}.eyebrow{color:var(--cyan);font-size:12px;letter-spacing:2px;font-weight:bold}
+h1{font-size:clamp(30px,5vw,46px)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid #ffffff18;border-radius:16px;padding:20px;margin:12px 0}
+.game-icon{font-size:38px}.tag{color:var(--cyan);font-size:12px}.formbox{max-width:430px;margin:30px auto}
+input{padding:12px;border-radius:8px;border:1px solid #485477;background:#11182e;color:white;margin:7px 0 14px;max-width:100%}
+.formbox input{width:100%}label{color:var(--muted);font-size:13px}.message{padding:12px;background:#ffffff0d;border-radius:9px;color:var(--cyan);min-height:40px;margin:12px 0}
+.stats{display:flex;gap:12px;flex-wrap:wrap}.stat{flex:1;min-width:130px;background:#ffffff0b;padding:14px;border-radius:10px}.stat strong{display:block;color:var(--cyan);font-size:24px}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;max-width:420px;margin:20px auto}.tile{height:78px;font-size:25px;background:#303b61}.tile.open{background:#6251bc}.tile.matched{background:#176f70}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:12px;border-bottom:1px solid #ffffff20}th{color:var(--cyan)}
+footer{text-align:center;padding:25px;color:#7884a8;font-size:12px}
+@media(max-width:600px){header{align-items:flex-start;flex-direction:column;gap:12px}.tile{height:65px}}
+</style></head>
+<body>
+<header><div class="logo">GAME<span>ZONE</span></div><nav>
+<button class="secondary" id="homeBtn">Inicio</button><button class="secondary" id="rankBtn">Clasificación</button><button id="authBtn">Ingresar</button>
+</nav></header>
+<main>
+<section id="home">
+<div class="hero"><div class="eyebrow">TU ESPACIO PARA JUGAR</div><h1>¡Bienvenido a <span style="color:var(--cyan)">GameZone</span>!</h1>
+<p>Encuentra juegos rápidos, registra tus puntos y compara tus resultados.</p><div id="welcome" class="message"></div></div>
+<div class="stats"><div class="stat">Juegos disponibles<strong>3</strong></div><div class="stat">Tu puntuación<strong id="myPoints">0</strong></div><div class="stat">Jugadores registrados<strong id="playersCount">0</strong></div></div>
+<h2>Catálogo de juegos</h2><div class="grid">
+<div class="card"><div class="game-icon">🧠</div><h3>Memoria</h3><p>Encuentra cuatro parejas. Cada pareja suma 10 puntos.</p><button data-game="memory">Jugar ahora</button></div>
+<div class="card"><div class="game-icon">🔢</div><h3>Adivina el número</h3><p>Descubre el número secreto entre 1 y 20.</p><button data-game="guess">Jugar ahora</button></div>
+<div class="card"><div class="game-icon">✊</div><h3>Piedra, papel o tijera</h3><p>Compite contra la computadora.</p><button data-game="rps">Jugar ahora</button></div>
+</div></section>
+<section id="auth" class="hidden"><div class="card formbox"><h2 id="authTitle">Iniciar sesión</h2>
+<label>Nombre de usuario</label><input id="username" maxlength="20" placeholder="Ej. jugador123">
+<label>Contraseña</label><input id="password" type="password" placeholder="Mínimo 4 caracteres">
+<button id="submitAuth" style="width:100%">Continuar</button><p id="authMsg" class="message"></p>
+<button class="secondary" id="toggleAuth">Crear cuenta nueva</button>
+<p class="tag">Prototipo académico: la información se guarda en este navegador.</p></div></section>
+<section id="game" class="hidden"><div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 id="gameTitle">Juego</h2><button class="secondary" id="backBtn">Volver al catálogo</button></div>
+<div id="gameContent"></div><div id="gameMessage" class="message">¡Que comience el juego!</div></div></section>
+<section id="ranking" class="hidden"><h2>🏆 Tabla de clasificación</h2><div class="card"><p>Los jugadores se ordenan por puntos acumulados. Solo se comparan puntuaciones de esta instalación local.</p>
+<table><thead><tr><th>Posición</th><th>Jugador</th><th>Puntos</th></tr></thead><tbody id="rankingBody"></tbody></table></div></section>
+</main><footer>GameZone · Prototipo académico · 2026</footer>
+<script>
+"use strict";
+
+/* Persistencia: centraliza la lectura y escritura de datos del navegador. */
+class GameStorage {
+  constructor(){ this.usersKey="gz_users_oop"; this.sessionKey="gz_current_oop"; }
+  getUsers(){ try{return JSON.parse(localStorage.getItem(this.usersKey)||"{}");}catch{return {};} }
+  saveUsers(users){ localStorage.setItem(this.usersKey,JSON.stringify(users)); }
+  getSession(){ return localStorage.getItem(this.sessionKey); }
+  setSession(name){ localStorage.setItem(this.sessionKey,name); }
+  clearSession(){ localStorage.removeItem(this.sessionKey); }
+}
+
+/* Entidad de usuario: mantiene identidad y puntuación acumulada. */
+class User {
+  constructor(username,password,points=0){this.username=username;this.password=password;this.points=points;}
+}
+
+/* Gestiona registro, validación, inicio y cierre de sesión. */
+class AuthService {
+  constructor(storage){this.storage=storage;}
+  validate(username,password){
+    return /^[a-zA-Z0-9_]{3,20}$/.test(username) && password.length>=4;
+  }
+  register(username,password){
+    const users=this.storage.getUsers();
+    if(!this.validate(username,password)) return {ok:false,message:"Usa un nombre de 3 a 20 caracteres (letras, números o _) y contraseña de mínimo 4."};
+    if(users[username]) return {ok:false,message:"Ese usuario ya existe."};
+    users[username]={password,points:0};
+    this.storage.saveUsers(users); this.storage.setSession(username);
+    return {ok:true,message:"Cuenta creada correctamente."};
+  }
+  login(username,password){
+    const users=this.storage.getUsers();
+    if(!this.validate(username,password)||!users[username]||users[username].password!==password)
+      return {ok:false,message:"Usuario o contraseña incorrectos."};
+    this.storage.setSession(username);return {ok:true,message:"Sesión iniciada."};
+  }
+  logout(){this.storage.clearSession();}
+}
+
+/* Clase base para compartir el registro de resultados de los juegos. */
+class Game {
+  constructor(app){this.app=app;}
+  award(points){if(points>0)this.app.addPoints(points);}
+}
+
+/* Memoria: cuatro parejas; una pareja correcta suma diez puntos una sola vez. */
+class MemoryGame extends Game {
+  start(){
+    const values=["🍎","🚀","🐱","⚽","🍎","🚀","🐱","⚽"].sort(()=>Math.random()-.5);
+    this.state={values,opened:[],matched:[],moves:0,locked:false};
+    this.app.setGame("🧠 Memoria",`<p>Encuentra las cuatro parejas. Cada pareja suma 10 puntos.</p><div class="board" id="board"></div><p id="moves">Movimientos: 0</p><button class="secondary" id="restart">Reiniciar</button>`);
+    this.draw();
+    document.getElementById("restart").onclick=()=>this.start();
+  }
+  draw(){
+    const board=document.getElementById("board");if(!board)return;
+    board.innerHTML=this.state.values.map((v,i)=>`<button class="tile ${this.state.matched.includes(i)?"matched":""} ${this.state.opened.includes(i)?"open":""}" data-card="${i}">${this.state.matched.includes(i)||this.state.opened.includes(i)?v:"?"}</button>`).join("");
+    board.querySelectorAll("[data-card]").forEach(btn=>btn.onclick=()=>this.flip(Number(btn.dataset.card)));
+  }
+  flip(i){
+    const s=this.state;if(s.locked||s.opened.includes(i)||s.matched.includes(i))return;
+    s.opened.push(i);this.draw();
+    if(s.opened.length===2){
+      s.moves++;document.getElementById("moves").textContent="Movimientos: "+s.moves;
+      const [a,b]=s.opened;
+      if(s.values[a]===s.values[b]){
+        s.matched.push(a,b);s.opened=[];this.award(10);this.app.message("¡Pareja encontrada! +10 puntos.");
+        this.draw();if(s.matched.length===8)this.app.message("¡Completaste el juego! Máximo: 40 puntos.");
+      }else{
+        s.locked=true;this.app.message("No coinciden. Intenta otra vez.");
+        setTimeout(()=>{s.opened=[];s.locked=false;this.draw();},850);
+      }
+    }
+  }
+}
+
+/* Adivina: máximo cinco intentos; solo se premia una respuesta correcta. */
+class GuessGame extends Game {
+  start(){
+    this.state={secret:Math.floor(Math.random()*20)+1,tries:0,done:false};
+    this.app.setGame("🔢 Adivina el número",`<p>Elige un número entre 1 y 20. Tienes máximo cinco intentos.</p><input id="guessInput" type="number" min="1" max="20" placeholder="Tu número"><button id="tryGuess">Probar</button><p id="guessTries">Intentos: 0 de 5</p><button class="secondary" id="restart">Nuevo juego</button>`);
+    document.getElementById("tryGuess").onclick=()=>this.guess();
+    document.getElementById("restart").onclick=()=>this.start();
+  }
+  guess(){
+    if(this.state.done)return;
+    const input=document.getElementById("guessInput"),value=Number(input.value);
+    if(!Number.isInteger(value)||value<1||value>20){this.app.message("Escribe un número válido entre 1 y 20.");return;}
+    this.state.tries++;document.getElementById("guessTries").textContent=`Intentos: ${this.state.tries} de 5`;
+    if(value===this.state.secret){
+      const points=Math.max(10,60-(this.state.tries-1)*10);this.award(points);this.state.done=true;
+      this.app.message(`¡Correcto! Ganaste ${points} puntos.`);
+    }else if(this.state.tries>=5){this.state.done=true;this.app.message(`Se acabaron los intentos. El número era ${this.state.secret}.`);}
+    else this.app.message(value<this.state.secret?"El número secreto es mayor.":"El número secreto es menor.");
+  }
+}
+
+/* Piedra, papel o tijera: compara la elección con una opción aleatoria. */
+class RockPaperScissorsGame extends Game {
+  start(){
+    this.app.setGame("✊ Piedra, papel o tijera",`<p>Elige una opción. Victoria: 20 puntos; empate: 10; derrota: 0.</p><div class="grid"><button data-choice="Piedra">✊ Piedra</button><button data-choice="Papel">✋ Papel</button><button data-choice="Tijera">✌️ Tijera</button></div>`);
+    document.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>this.play(b.dataset.choice));
+  }
+  play(choice){
+    const options=["Piedra","Papel","Tijera"],computer=options[Math.floor(Math.random()*3)];
+    let points=0,result;
+    if(choice===computer){points=10;result="Empate";}
+    else if((choice==="Piedra"&&computer==="Tijera")||(choice==="Papel"&&computer==="Piedra")||(choice==="Tijera"&&computer==="Papel")){points=20;result="¡Ganaste!";}
+    else result="Esta ronda la gana la computadora.";
+    this.award(points);this.app.message(`Tú: ${choice} · Computadora: ${computer} · ${result}${points?" +"+points+" puntos.":""}`);
+  }
+}
+
+/* Control principal: coordina pantallas, usuarios, juegos y clasificación. */
+class GameZoneApp {
+  constructor(){
+    this.storage=new GameStorage();this.auth=new AuthService(this.storage);
+    this.games={memory:new MemoryGame(this),guess:new GuessGame(this),rps:new RockPaperScissorsGame(this)};
+    this.bindEvents();this.refreshHome();
+  }
+  bindEvents(){
+    document.getElementById("homeBtn").onclick=()=>this.showView("home");
+    document.getElementById("rankBtn").onclick=()=>this.showView("ranking");
+    document.getElementById("authBtn").onclick=()=>this.storage.getSession()?this.logout():this.showView("auth");
+    document.getElementById("submitAuth").onclick=()=>this.authenticate();
+    document.getElementById("toggleAuth").onclick=()=>this.toggleAuth();
+    document.getElementById("backBtn").onclick=()=>this.showView("home");
+    document.querySelectorAll("[data-game]").forEach(b=>b.onclick=()=>this.startGame(b.dataset.game));
+  }
+  showView(view){
+    ["home","auth","game","ranking"].forEach(id=>document.getElementById(id).classList.toggle("hidden",id!==view));
+    if(view==="ranking")this.renderRanking();if(view==="home")this.refreshHome();
+  }
+  toggleAuth(){
+    this.authMode=this.authMode==="login"?"register":"login";
+    document.getElementById("authTitle").textContent=this.authMode==="login"?"Iniciar sesión":"Crear cuenta";
+    document.getElementById("toggleAuth").textContent=this.authMode==="login"?"Crear cuenta nueva":"Ya tengo una cuenta";
+    document.getElementById("authMsg").textContent="";
+  }
+  authenticate(){
+    const n=document.getElementById("username").value.trim(),p=document.getElementById("password").value;
+    const result=this.authMode==="register"?this.auth.register(n,p):this.auth.login(n,p);
+    document.getElementById("authMsg").textContent=result.message;
+    if(result.ok){this.showView("home");this.refreshHome();}
+  }
+  logout(){this.auth.logout();this.showView("home");}
+  currentUser(){return this.storage.getSession();}
+  addPoints(points){
+    const users=this.storage.getUsers(),name=this.currentUser();
+    if(!name||!users[name])return;
+    users[name].points+=points;this.storage.saveUsers(users);this.refreshHome();
+  }
+  startGame(type){
+    if(!this.currentUser()){alert("Primero debes iniciar sesión o crear una cuenta.");this.showView("auth");return;}
+    this.showView("game");this.games[type].start();
+  }
+  setGame(title,content){document.getElementById("gameTitle").textContent=title;document.getElementById("gameContent").innerHTML=content;this.message("¡Que comience el juego!");}
+  message(text){document.getElementById("gameMessage").textContent=text;}
+  refreshHome(){
+    const users=this.storage.getUsers(),name=this.currentUser();
+    document.getElementById("playersCount").textContent=Object.keys(users).length;
+    document.getElementById("myPoints").textContent=name&&users[name]?users[name].points:0;
+    document.getElementById("welcome").textContent=name?`¡Hola, ${name}! Tus puntos se guardan en este navegador.`:"Inicia sesión o crea una cuenta para guardar tus puntuaciones.";
+    document.getElementById("authBtn").textContent=name?"Cerrar sesión":"Ingresar";
+  }
+  renderRanking(){
+    const users=this.storage.getUsers(),rows=Object.entries(users).sort((a,b)=>b[1].points-a[1].points);
+    document.getElementById("rankingBody").innerHTML=rows.length?rows.map((x,i)=>`<tr><td>${i+1}</td><td>${this.escapeHtml(x[0])}</td><td>${x[1].points}</td></tr>`).join(""):'<tr><td colspan="3">Aún no hay jugadores registrados.</td></tr>';
+  }
+  escapeHtml(value){return value.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+}
+document.addEventListener("DOMContentLoaded",()=>{window.gameZone=new GameZoneApp();});
+</script></body></html>
